@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1020" />
+  <title>Russian Quest • 12 ด่าน</title>
+  <style>
+    :root {
+      --bg: #0b1020; --bg-elev: #131a33; --card: #182140; --border: rgba(255,255,255,0.1);
+      --text: #f3f6ff; --muted: #98a4c9; --accent: #6c8cff; --accent-2: #a855f7;
+      --gold: #fbbf24; --ok: #22c55e; --ok-bg: rgba(34,197,94,0.15);
+      --bad: #ef4444; --bad-bg: rgba(239,68,68,0.15); --radius: 18px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body { min-height: 100dvh; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans Thai", Roboto, sans-serif; }
+    .app { max-width: 560px; margin: 0 auto; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+    .topbar, .hero-card, .stage-card, .question-card, .result-card {
+      background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px;
+    }
+    .brand-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
+    .brand { font-weight: 800; font-size: 1.05rem; white-space: nowrap; }
+    .actions { display: flex; gap: 6px; flex-shrink: 0; }
+    .icon-btn, .btn-ghost, .btn-secondary {
+      background: var(--card); color: var(--text); border: 1px solid var(--border);
+      border-radius: 12px; padding: 8px 12px; cursor: pointer; font-weight: 700; white-space: nowrap;
+    }
+    .icon-btn { min-width: 52px; height: 38px; display: inline-flex; align-items: center; justify-content: center; font-size: 0.85rem; }
+    .stats-row { display: grid; grid-template-columns: repeat(4,1fr); gap: 8px; }
+    .stat-pill { background: rgba(255,255,255,0.04); border: 1px solid var(--border); border-radius: 12px; padding: 6px; text-align: center; }
+    .stat-label { display: block; font-size: 11px; color: var(--muted); }
+    .stat-val { font-weight: 800; font-size: 0.95rem; }
+    .hero-title { font-size: clamp(1.12rem, 4.4vw, 1.38rem); font-weight: 800; line-height: 1.3; margin-bottom: 4px; }
+    .screen { display: none; flex-direction: column; gap: 12px; }
+    .screen.active { display: flex; }
+    .stage-card { display: flex; justify-content: space-between; align-items: center; gap: 12px; cursor: pointer; margin-bottom: 10px; }
+    .stage-badge { width: 44px; height: 44px; border-radius: 12px; background: var(--card); border: 1px solid var(--border); display: grid; place-items: center; font-weight: 800; font-size: 15px; flex-shrink: 0; color: #c4b5fd; }
+    .stage-title { font-weight: 700; font-size: 0.98rem; }
+    .stage-desc, .best-score { font-size: 12px; color: var(--muted); }
+    .stars { color: var(--gold); letter-spacing: 1px; font-size: 0.9rem; }
+    .ru-box { display: flex; justify-content: space-between; align-items: center; gap: 12px; background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; margin: 12px 0; }
+    .ru-word { font-size: 24px; font-weight: 800; word-break: break-word; }
+    .speak-wrap { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex-shrink: 0; }
+    .speak-btn, .btn-primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #fff; border: none; border-radius: 12px; font-weight: 800; cursor: pointer;
+    }
+    .speak-btn { min-width: 64px; height: 44px; padding: 0 12px; font-size: 0.95rem; display: inline-flex; align-items: center; justify-content: center; }
+    .voice-status { font-size: 11px; color: var(--muted); }
+    .options { display: flex; flex-direction: column; gap: 8px; }
+    .opt-btn { text-align: left; background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 12px; padding: 13px; cursor: pointer; font-size: 0.95rem; font-weight: 600; }
+    .opt-btn.correct { background: var(--ok-bg); border-color: var(--ok); color: #bbf7d0; }
+    .opt-btn.wrong { background: var(--bad-bg); border-color: var(--bad); color: #fecaca; }
+    .explain-box { display: none; flex-direction: column; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+    .explain-box.show { display: flex; }
+    .btn-primary { width: 100%; padding: 13px; margin-top: 8px; font-size: 0.98rem; }
+    .btn-secondary { width: 100%; padding: 12px; margin-top: 6px; font-size: 0.95rem; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand-row">
+        <span class="brand">Russian Quest • 12 ด่าน</span>
+        <div class="actions">
+          <button class="icon-btn" id="sfxBtn" aria-label="SFX">SFX</button>
+          <button class="icon-btn" id="resetBtn" aria-label="Reset">Reset</button>
+        </div>
+      </div>
+      <div class="stats-row">
+        <div class="stat-pill"><span class="stat-label">Lv</span><span class="stat-val" id="lvVal">1</span></div>
+        <div class="stat-pill"><span class="stat-label">Stars</span><span class="stat-val" id="starsVal">0/36</span></div>
+        <div class="stat-pill"><span class="stat-label">Streak</span><span class="stat-val" id="streakVal">0</span></div>
+        <div class="stat-pill"><span class="stat-label">XP</span><span class="stat-val" id="xpVal">0</span></div>
+      </div>
+    </header>
+
+    <main class="screen active" id="mapScreen">
+      <section class="hero-card">
+        <div class="hero-title">Pre-A1 → B1 (120 ข้อ)</div>
+        <p class="stage-desc">โหมดแอป: ลอง ru-RU TTS ก่อน แล้วสำรองด้วย Audio อัตโนมัติ (มีขีดเน้นเสียงครบ)</p>
+      </section>
+      <div id="stageList"></div>
+    </main>
+
+    <main class="screen" id="quizScreen">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <button class="btn-ghost" id="backMapBtn">← ด่าน</button>
+        <span id="qCountLabel" style="font-weight:700;color:var(--muted);">1 / 10</span>
+      </div>
+      <section class="question-card">
+        <div id="qPrompt" style="font-weight:700;font-size:1.02rem;"></div>
+        <div class="ru-box">
+          <div>
+            <div class="ru-word" id="ruWord"></div>
+            <div class="stage-desc" id="ruTranslit"></div>
+          </div>
+          <div class="speak-wrap">
+            <button class="speak-btn" id="speakBtn" aria-label="Speak">ฟัง</button>
+            <span class="voice-status" id="voiceStatus">พร้อม</span>
+          </div>
+        </div>
+        <div class="options" id="optionsBox"></div>
+        <div class="explain-box" id="explainBox">
+          <div id="explainStatus" style="font-weight:800;"></div>
+          <div class="stage-desc" id="visualTip"></div>
+          <div class="stage-desc" id="rootTip"></div>
+          <button class="btn-primary" id="nextBtn">ถัดไป →</button>
+        </div>
+      </section>
+    </main>
+
+    <main class="screen" id="resultScreen">
+      <section class="result-card" style="text-align:center;">
+        <div class="stars" id="resStars" style="font-size:28px;"></div>
+        <h2 id="resScore" style="margin:6px 0;"></h2>
+        <button class="btn-primary" id="nextStageBtn">ไปด่านถัดไป →</button>
+        <button class="btn-secondary" id="retryBtn">เล่นอีกครั้ง</button>
+        <button class="btn-ghost" id="resMapBtn" style="width:100%;margin-top:6px;">กลับหน้าด่าน</button>
+      </section>
+    </main>
+  </div>
+
+  <audio id="ruAudio" preload="none" playsinline></audio>
+
+  <script>
+    window.addEventListener("error", function (e) {
+      var el = document.getElementById("stageList");
+      if (el) el.innerHTML = "<div class='hero-card'>JS Error: " + e.message + " (line " + e.lineno + ")</div>";
+    });
+
+    function q(ru, tr, prompt, opts, ans, vis, root) {
+      return { ru: ru, tr: tr, prompt: prompt, opts: opts, ans: ans, vis: vis, root: root };
+    }
+
+    function stripStress(text) {
+      return String(text || "").replace(/\u0301/g, "");
+    }
+
+    var STORAGE_KEY = "rq_full_12stages_v1";
+    var STAGES = [
+      { id: "s1", icon: "D1", title: "ด่าน 1: ตัวลวงซีริลลิก", desc: "Pre-A1 • อ่านป้ายและแยกเสียงหลอก", questions: [
+        q("РЕСТОРА́Н", "re-sto-ran", "ป้ายร้านอาหารนี้แปลว่าอะไร?", ["ร้านอาหาร", "ร้านขายยา", "ธนาคาร", "โรงแรม"], 0, "Р = ร กระดกลิ้น, Н = น", "ทับศัพท์ restaurant"),
+        q("Приве́т", "pri-vet", "ตัว В ในคำนี้เสียงคล้ายตัวใด?", ["V (ว)", "B (บ)", "W (วอ)", "F (ฟ)"], 0, "В สั่นเสียง ว ไม่ใช่ บ", "ราก -вет-"),
+        q("МЕТРО́", "me-tro", "ป้ายหน้าสถานีรถไฟใต้ดิน", ["รถไฟใต้ดิน", "รถเมล์", "ท่าเรือ", "สนามบิน"], 0, "อ่าน M-E-T-R-O", "ทับศัพท์ metro"),
+        q("Нет", "nyet", "คำปฏิเสธสั้นๆ", ["ไม่ / ไม่มี", "ใช่", "อร่อย", "มาก"], 0, "Н = น", "ปฏิเสธพื้นฐาน"),
+        q("Спаси́бо", "spa-si-ba", "คำขอบคุณยอดฮิต", ["ขอบคุณ", "ลาก่อน", "ขอโทษ", "รอ"], 0, "С = ซ พ่นลม", "จาก Спаси Бог"),
+        q("Река́", "rye-ka", "คำว่า Река́ แปลว่าอะไร?", ["แม่น้ำ", "ภูเขา", "ทะเลทราย", "ป่า"], 0, "เร-กา สายน้ำไหล", "รากน้ำ"),
+        q("Стол", "stol", "คำว่า Стол หมายถึงสิ่งใด?", ["โต๊ะ", "เก้าอี้", "เตียง", "ตู้"], 0, "ส-โตล วางแก้ว", "เครื่องเรือน"),
+        q("Хлеб", "khlyep", "ตัว Х เสียงอย่างไร?", ["ฮ/ค แผ่วในลำคอ", "ซอโซ่", "ช", "จ"], 0, "ลมในคอ", "ขนมปัง"),
+        q("Теа́тр", "tye-atr", "คำว่า Теа́тр แปลว่าอะไร?", ["โรงละคร", "ห้องสมุด", "ตลาด", "โรงงาน"], 0, "เตีย-เตอร์", "ทับศัพท์ theatre"),
+        q("Банк", "bank", "คำว่า Банк แปลว่าอะไร?", ["ธนาคาร", "ป้ายรถ", "ไปรษณีย์", "คลัง"], 0, "Б = บ", "ทับศัพท์ bank")
+      ]},
+      { id: "s2", icon: "D2", title: "ด่าน 2: เอาตัวรอดทันที", desc: "Pre-A1 • ทักทาย ขอทาง และมารยาท", questions: [
+        q("Извини́те", "iz-vi-ni-tye", "ขอทางคนแปลกหน้าสุภาพ", ["ขอโทษ / ขออนุญาต", "ลาก่อน", "อร่อยมาก", "แพง"], 0, "อิซ-วี-นี-เตีย", "ราก -вин-"),
+        q("Пока́", "pa-ka", "บ๊ายบายเพื่อนสนิท", ["ลาก่อน (กันเอง)", "อรุณสวัสดิ์", "ขอบคุณ", "ไม่รู้"], 0, "โบกมือสั้นๆ", "คนกันเอง"),
+        q("Пожа́луйста", "pa-zha-luy-sta", "ตอบรับคำขอบคุณสุภาพ", ["ด้วยความยินดี / กรุณา", "ช้าหน่อย", "ผิดแล้ว", "ปิด"], 0, "คำสุภาพสากล", "จาก жалеть"),
+        q("Здра́вствуйте", "zdra-stvuy-tye", "ทักทายผู้ใหญ่/ทางการ", ["สวัสดี (ทางการ)", "ฝันดี", "โชคดี", "หิว"], 0, "อวยพรสุขภาพ", "ราก -здрав-"),
+        q("Хорошо́", "kha-ra-sho", "ตอบรับว่าโอเค/ดีเลย", ["ดี / โอเค", "แย่", "น้อย", "มืด"], 0, "คา-รา-โช", "ยอดฮิต"),
+        q("Я не понима́ю", "ya nye pa-ni-ma-yu", "บอกว่าไม่เข้าใจ", ["ฉันไม่เข้าใจ", "ฉันหิว", "ฉันรีบ", "ฉันหลับ"], 0, "ส่ายหน้าเบาๆ", "понимать"),
+        q("Вы говори́те по-англи́йски?", "vy ga-va-ri-tye...", "ถามว่าพูดอังกฤษได้ไหม", ["พูดอังกฤษได้ไหม?", "อยู่ที่ไหน?", "กี่โมง?", "ชื่ออะไร?"], 0, "จับคำ английски", "говорить"),
+        q("До́брое у́тро", "do-bra-ye u-tra", "ทักทายตอนเช้า", ["อรุณสวัสดิ์", "ราตรีสวัสดิ์", "ลาก่อน", "ขอบคุณ"], 0, "утро = เช้า", "добрый = ดี"),
+        q("Споко́йной но́чи", "spa-koy-nay no-chi", "กล่าวลาก่อนนอน", ["ราตรีสวัสดิ์", "สวัสดีบ่าย", "ขอโทษ", "ใช่"], 0, "ночь = กลางคืน", "спокойный"),
+        q("Счёт, пожа́луйста", "schyot...", "ขอเช็กบิลในร้าน", ["ขอเช็กบิล", "ขอเมนู", "ขอช้อน", "ขอทิชชู"], 0, "ส-ชอต", "считать")
+      ]},
+      { id: "s3", icon: "D3", title: "ด่าน 3: ตัวเลข & ราคา", desc: "Pre-A1 • นับเลขและถามราคา", questions: [
+        q("Оди́н", "a-din", "เลข 1", ["1", "2", "3", "5"], 0, "อ-ดิน", "เอกพจน์"),
+        q("Два", "dva", "เลข 2", ["2", "4", "6", "8"], 0, "ด-วา", "คู่"),
+        q("Три", "tri", "เลข 3", ["3", "7", "9", "10"], 0, "ตรี", "สาม"),
+        q("Пять", "pyat", "เลข 5", ["5", "1", "2", "8"], 0, "เปียต", "ห้า"),
+        q("Де́сять", "dye-syat", "เลข 10", ["10", "6", "7", "9"], 0, "เดีย-เซียต", "สิบ"),
+        q("Ско́лько сто́ит?", "skol-ka sto-it", "ราคาเท่าไหร่?", ["ราคาเท่าไหร่?", "มีกี่ชิ้น?", "อยู่ชั้นไหน?", "เปิดไหม?"], 0, "ชี้ป้ายราคา", "сколько"),
+        q("Мно́го", "mno-ga", "มาก / เยอะ", ["มาก", "น้อย", "ว่าง", "พอดี"], 0, "ม-โน-กา", "ตรงข้าม мало"),
+        q("Ма́ло", "ma-la", "น้อย / นิดเดียว", ["น้อย", "มาก", "ทั้งหมด", "ครึ่ง"], 0, "มา-ลา", "ตรงข้าม много"),
+        q("Семь", "syem", "เลข 7", ["7", "3", "4", "9"], 0, "เซียม", "เจ็ด"),
+        q("Ноль", "nol", "เลข 0", ["0", "1", "2", "5"], 0, "โนล", "ทับศัพท์")
+      ]},
+      { id: "s4", icon: "D4", title: "ด่าน 4: คาเฟ่ & ของกิน", desc: "A1 • สั่งเครื่องดื่มและอาหาร", questions: [
+        q("Ко́фе", "ko-fye", "สั่งกาแฟ", ["กาแฟ", "ชา", "นม", "น้ำส้ม"], 0, "โค-เฟีย", "coffee"),
+        q("Вода́", "va-da", "น้ำเปล่า", ["น้ำ", "ไฟ", "เกลือ", "น้ำตาล"], 0, "วอดก้ามีน้ำ", "вод-"),
+        q("Чай", "chay", "ชา", ["ชา", "กาแฟ", "ซุป", "ข้าว"], 0, "ชาย", "เครื่องดื่มร้อน"),
+        q("Молоко́", "ma-la-ko", "นม", ["นม", "เนย", "ชีส", "ไข่"], 0, "มา-ลา-โค", "молок-"),
+        q("Хлеб", "khlyep", "ขนมปัง", ["ขนมปัง", "เค้ก", "บะหมี่", "สลัด"], 0, "ค-เลียบ", "อาหารหลัก"),
+        q("Суп", "sup", "ซุป", ["ซุป", "ย่าง", "ทอด", "ต้ม"], 0, "ซุป", "soup"),
+        q("О́чень вку́сно", "o-chyen fkus-na", "อร่อยมาก", ["อร่อยมาก", "เผ็ดมาก", "เค็มมาก", "เย็นมาก"], 0, "очень = มาก", "вкус"),
+        q("Са́хар", "sa-khar", "น้ำตาล", ["น้ำตาล", "เกลือ", "พริกไทย", "น้ำมัน"], 0, "ซา-คาร์", "ความหวาน"),
+        q("Мя́со", "mya-sa", "เนื้อสัตว์", ["เนื้อ", "ผัก", "ผลไม้", "ถั่ว"], 0, "เมีย-ซา", "мясо-"),
+        q("Фру́кты", "fruk-ty", "ผลไม้", ["ผลไม้", "ขนม", "เครื่องเทศ", "ซอส"], 0, "ฟรุก-ตี้", "fruits")
+      ]},
+      { id: "s5", icon: "D5", title: "ด่าน 5: ทิศทาง & เดินทาง", desc: "A1 • ทางเข้า-ออก รถเมล์ สถานี", questions: [
+        q("Вы́ход", "vy-khad", "ทางออก", ["ทางออก", "ทางเข้า", "ลิฟต์", "ชั้นล่าง"], 0, "вы- = ออก", "-ход-"),
+        q("Вход", "fkhad", "ทางเข้า", ["ทางเข้า", "ทางออก", "ตั๋ว", "ชานชาลา"], 0, "в- = เข้า", "-ход-"),
+        q("Нале́во", "na-lye-va", "ไปทางซ้าย", ["ไปทางซ้าย", "ไปทางขวา", "ตรงไป", "ถอย"], 0, "лево = ซ้าย", "ทิศทาง"),
+        q("Напра́во", "na-pra-va", "ไปทางขวา", ["ไปทางขวา", "ไปทางซ้าย", "ข้างบน", "ข้างล่าง"], 0, "право = ขวา", "ทิศทาง"),
+        q("Пря́мо", "prya-ma", "ตรงไป", ["ตรงไป", "อ้อมไป", "หยุด", "ข้าม"], 0, "ปรี-ยา-มา", "прямой"),
+        q("Авто́бус", "af-to-bus", "รถเมล์", ["รถเมล์", "แท็กซี่", "เรือ", "จักรยาน"], 0, "อัฟ-โต-บุส", "ทับศัพท์"),
+        q("Остано́вка", "a-sta-nof-ka", "ป้ายหยุดรถ", ["ป้ายหยุด", "ทางด่วน", "สะพาน", "อุโมงค์"], 0, "остановить", "รถเมล์"),
+        q("Биле́т", "bi-lyet", "ตั๋วโดยสาร", ["ตั๋ว", "บัตรเครดิต", "พาสปอร์ต", "ใบเสร็จ"], 0, "บี-เลียต", "ทับศัพท์"),
+        q("Где э́то?", "gdye e-ta", "อยู่ที่ไหน?", ["อยู่ที่ไหน?", "คืออะไร?", "เมื่อไหร่?", "ทำไม?"], 0, "где = ที่ไหน", "คำถาม"),
+        q("Здесь", "zdyes", "ตรงนี้ / ที่นี่", ["ที่นี่", "ที่นั่น", "ไกล", "ข้างนอก"], 0, "ซ-เดียส", "ตรงข้าม там")
+      ]},
+      { id: "s6", icon: "D6", title: "ด่าน 6: เวลา & กิจวัตร", desc: "A1 • ตื่นนอน อ่านหนังสือ เดินทาง", questions: [
+        q("Я просыпа́юсь", "ya pra-sy-pa-yus", "ฉันตื่นนอน", ["ฉันตื่น", "ฉันหลับ", "ฉันวิ่ง", "ฉันกิน"], 0, "ลืมตาตอนเช้า", "сон/сыпать"),
+        q("Я чита́ю кни́гу", "ya chi-ta-yu kni-gu", "ฉันอ่านหนังสือ", ["ฉันอ่านหนังสือ", "ฉันเขียน", "ฉันฟัง", "ฉันวาด"], 0, "книга → книгу", "читать"),
+        q("Я иду́ домо́й", "ya i-du da-moy", "ฉันกลับบ้าน", ["ฉันกลับบ้าน", "ฉันไปทำงาน", "ฉันไปทะเล", "ฉันนอน"], 0, "домой", "идти"),
+        q("Кото́рый час?", "ka-to-ryy chas", "กี่โมงแล้ว?", ["กี่โมงแล้ว?", "วันอะไร?", "เดือนอะไร?", "ปีอะไร?"], 0, "час = ชั่วโมง", "ถามเวลา"),
+        q("Сего́дня", "si-vod-nya", "วันนี้", ["วันนี้", "เมื่อวาน", "พรุ่งนี้", "สัปดาห์หน้า"], 0, "เซ-โวด-เนีย", "дня"),
+        q("За́втра", "zaf-tra", "พรุ่งนี้", ["พรุ่งนี้", "เมื่อวาน", "เมื่อคืน", "ชั่วโมงก่อน"], 0, "ซาฟ-ตรา", "วันถัดไป"),
+        q("Вчера́", "fchi-ra", "เมื่อวาน", ["เมื่อวาน", "พรุ่งนี้", "วันนี้", "ทุกวัน"], 0, "ฟ-ชิ-รา", "อดีต 1 วัน"),
+        q("Я за́втракаю", "ya zaf-tra-ka-yu", "ฉันกินข้าวเช้า", ["ฉันกินข้าวเช้า", "ฉันดื่ม", "ฉันอาบน้ำ", "ฉันนอน"], 0, "завтрак", "มื้อเช้า"),
+        q("Я умыва́юсь", "ya u-my-va-yus", "ฉันล้างหน้า", ["ฉันล้างหน้า", "ฉันแต่งตัว", "ฉันทำงาน", "ฉันเรียน"], 0, "วักน้ำใส่หน้า", "умываться"),
+        q("Я одева́юсь", "ya a-dye-va-yus", "ฉันแต่งตัว", ["ฉันแต่งตัว", "ฉันถอดรองเท้า", "ฉันปิดไฟ", "ฉันเปิดประตู"], 0, "одежда", "одеваться")
+      ]},
+      { id: "s7", icon: "D7", title: "ด่าน 7: รากศัพท์ (Ко́рень)", desc: "A2 • จำรากเดียวแตกได้หลายคำ", questions: [
+        q("Рабо́та", "ra-bo-ta", "ราก -РАБОТ-", ["งาน", "พักผ่อน", "อาหาร", "เงิน"], 0, "เชื่อมกับ Robot", "работать"),
+        q("Учи́тель", "u-chi-tyel", "ราก -УЧ- + -тель", ["ครู / ผู้สอน", "นักเรียน", "ยาม", "หมอ"], 0, "-тель = ผู้ทำ", "учить"),
+        q("Разгово́р", "raz-ga-vor", "ราก -ГОВОР-", ["บทสนทนา", "ความเงียบ", "ตัวเลข", "แผนที่"], 0, "говорить = พูด", "договориться"),
+        q("Письмо́", "pis-mo", "ราก -ПИС-", ["จดหมาย", "สมุด", "โต๊ะ", "ประตู"], 0, "писать = เขียน", "писатель"),
+        q("Чита́ть", "chi-tat", "ราก -ЧИТ-", ["อ่าน", "ฟัง", "พูด", "เขียน"], 0, "พลิกหน้ากระดาษ", "читатель"),
+        q("Зна́ние", "zna-ni-ye", "ราก -ЗНА-", ["ความรู้", "ความฝัน", "ความกลัว", "ความเร็ว"], 0, "знать = รู้", "знакомый"),
+        q("Жизнь", "zhizn", "ราก -ЖИ-", ["ชีวิต", "ความตาย", "ฤดู", "ถนน"], 0, "жить", "житель"),
+        q("Водопа́д", "va-da-pat", "ราก -ВОД- + падать", ["น้ำตก", "เขื่อน", "สะพาน", "เรือ"], 0, "น้ำ + ตก", "водопад"),
+        q("Перехо́д", "pye-rye-khat", "пере- + -ход-", ["ทางข้าม/เชื่อม", "ทางตัน", "ทางลาด", "ทางด่วน"], 0, "пере- = ข้าม", "метро"),
+        q("Строи́тель", "stra-i-tyel", "ราก -СТРО-", ["ช่างก่อสร้าง", "นักบิน", "เชฟ", "นักดนตรี"], 0, "строить = สร้าง", "стройка")
+      ]},
+      { id: "s8", icon: "D8", title: "ด่าน 8: อดีต-อนาคต & ผันคำ", desc: "A2 • เล่าเหตุการณ์จริง", questions: [
+        q("Я рабо́тал", "ya ra-bo-tal", "ฉันทำงานแล้ว (ชาย)", ["ฉันทำงานแล้ว", "ฉันจะทำงาน", "ฉันไม่อยากทำ", "ฉันหยุด"], 0, "ลงท้าย -л = อดีต", "работать"),
+        q("Я пойду́ за́втра", "ya pay-du zaf-tra", "ฉันจะไปพรุ่งนี้", ["ฉันจะไปพรุ่งนี้", "ฉันไปมาแล้ว", "ฉันไม่เคยไป", "ฉันนั่ง"], 0, "пойду = อนาคต", "пойти"),
+        q("Нет вре́мени", "nyet vrye-mye-ni", "ไม่มีเวลา", ["Genitive หลัง нет", "Nominative", "Dative", "Instrumental"], 0, "нет + Genitive", "время"),
+        q("С дру́гом", "s dru-gam", "ไปกับเพื่อน", ["Instrumental", "Accusative", "Prepositional", "Genitive"], 0, "с + ใคร", "друг"),
+        q("Дай мне", "day mnye", "ให้ฉัน", ["мне = ให้ฉัน", "меня", "мой", "мной"], 0, "дать кому?", "я → мне"),
+        q("В Москве́", "f mask-vye", "อยู่ในมอสโก", ["Prepositional", "Genitive", "Dative", "Instrumental"], 0, "в + สถานที่", "Москва"),
+        q("Он уже́ пришёл", "an u-zhe pri-shol", "มาถึงแล้ว", ["เขามาถึงแล้ว", "เขากำลังออก", "เขายังไม่ตื่น", "เขากลับ"], 0, "уже = แล้ว", "прийти"),
+        q("Я зако́нчил", "ya za-kon-chil", "ทำเสร็จแล้ว", ["ฉันทำเสร็จแล้ว", "ฉันกำลังเริ่ม", "ฉันติดปัญหา", "ฉันรอ"], 0, "закончить", "สมบูรณ์"),
+        q("Пишу́ ру́чкой", "pi-shu ruch-kay", "เขียนด้วยปากกา", ["Instrumental", "Accusative", "Dative", "Genitive"], 0, "เครื่องมือ", "ручка"),
+        q("Из Росси́и", "iz ra-si-i", "มาจากรัสเซีย", ["Genitive หลัง из", "Dative", "Accusative", "Instrumental"], 0, "из + Genitive", "Россия")
+      ]},
+      { id: "s9", icon: "D9", title: "ด่าน 9: ค่ายทหาร & วินัย", desc: "A2 • สัญญาณ แถว และเวรยาม", questions: [
+        q("Отбо́й", "at-bay", "หลังเลิกแถว/ดับไฟ", ["สัญญาณนอน/ดับไฟ", "ตื่นแถว", "กินข้าว", "ตรวจอาวุธ"], 0, "ไฟหอพักดับ", "бить/отбой"),
+        q("Подъём", "pad-yom", "ปลุก / ตื่นแถว", ["ปลุก/ลุกขึ้น", "พักผ่อน", "ถอดเครื่องแบบ", "ลาพัก"], 0, "под- = ขึ้น", "поднимать"),
+        q("Солда́т", "sal-dat", "ทหาร / พลทหาร", ["ทหาร", "วิศวกร", "แพทย์", "ครู"], 0, "ซอล-ดัต", "ทับศัพท์"),
+        q("Ро́та", "ro-ta", "กองร้อย", ["กองร้อย", "สนามบิน", "ท่าเรือ", "ห้องสมุด"], 0, "โร-ตา", "หน่วยทหาร"),
+        q("Карау́л", "ka-ra-ul", "เวรยาม", ["เวรยาม", "โรงอาหาร", "คลังเพลง", "ห้องซักผ้า"], 0, "กา-รา-อูล", "เฝ้าระวัง"),
+        q("Прика́з", "pri-kas", "คำสั่ง", ["คำสั่ง", "คำถาม", "รายงาน", "บทกวี"], 0, "ปรี-กาส", "приказать"),
+        q("Трениро́вка", "tri-ni-rof-ka", "ฝึกซ้อม", ["การฝึกซ้อม", "การประชุม", "การเดินทาง", "การสอบ"], 0, "training", "ซ้อม"),
+        q("Батальо́н", "ba-tal-yon", "กองพัน", ["กองพัน", "กรม", "หมวด", "หมู่"], 0, "บา-ตาล-ยอน", "หน่วย"),
+        q("Патру́ль", "pa-trul", "ลาดตระเวน", ["ลาดตระเวน", "ซ่อมบำรุง", "แจกจ่าย", "บันทึก"], 0, "patrol", "ตรวจตรา"),
+        q("Строй", "stroy", "เข้าแถว", ["แถว/รูปขบวน", "ที่จอด", "ห้องเก็บ", "สนามหญ้า"], 0, "ส-ตรอย", "ระเบียบแถว")
+      ]},
+      { id: "s10", icon: "D10", title: "ด่าน 10: เครื่องมือช่าง", desc: "B1 • น็อต เกลียว ตลับลูกปืน", questions: [
+        q("Винт", "vint", "สกรู / น็อตเกลียว", ["สกรู/น็อตเกลียว", "ค้อน", "เลื่อย", "คีม"], 0, "วินต์", "เครื่องกล"),
+        q("Моло́ток", "ma-la-tok", "ค้อน", ["ค้อน", "ไขควง", "ประแจ", "สว่าน"], 0, "มา-ลา-ตอค", "พื้นฐาน"),
+        q("Отвёртка", "at-vyort-ka", "ไขควง", ["ไขควง", "ตลับเมตร", "คีม", "ตะไบ"], 0, "вертеть = หมุน", "ขันสกรู"),
+        q("Га́ечный ключ", "ga-ich-nyy klyuch", "ประแจ", ["ประแจ", "สว่าน", "หัวแร้ง", "มิเตอร์"], 0, "гайка", "น็อต"),
+        q("Ка́бель", "ka-byel", "สายเคเบิล", ["สายเคเบิล", "ท่อ", "ฉนวน", "แผ่น"], 0, "cable", "ไฟฟ้า"),
+        q("Дрель", "dryel", "สว่าน", ["สว่าน", "ค้อน", "คีม", "กรรไกร"], 0, "drill", "เจาะรู"),
+        q("Подши́пник", "pat-ship-nik", "ตลับลูกปืน", ["ตลับลูกปืน", "เฟือง", "เพลา", "สปริง"], 0, "ชิ้นส่วนหมุน", "กลศาสตร์"),
+        q("Шестерня́", "shys-tyer-nya", "เฟือง / เกียร์", ["เฟือง", "วาล์ว", "ปะเก็น", "ซีล"], 0, "ส่งกำลัง", "เครื่องกล"),
+        q("Пружи́на", "pru-zhi-na", "สปริง", ["สปริง", "สลัก", "แหวน", "ท่อ"], 0, "ปรู-ชี-นา", "ยืดหยุ่น"),
+        q("Па́йка", "pay-ka", "การบัดกรี", ["การบัดกรี", "การเชื่อม", "การตัด", "การพับ"], 0, "паять", "วงจร")
+      ]},
+      { id: "s11", icon: "D11", title: "ด่าน 11: ไฟฟ้า & ฟิสิกส์", desc: "B1 • แรงดัน ความถี่ กราวด์", questions: [
+        q("Напряже́ние", "na-prya-zhe-ni-ye", "แรงดันไฟฟ้า", ["แรงดันไฟฟ้า", "ความต้านทาน", "กระแส", "ความถี่"], 0, "โวลต์", "ไฟฟ้า"),
+        q("Ток", "tak", "กระแสไฟฟ้า", ["กระแสไฟฟ้า", "ฉนวน", "สวิตช์", "ฟิวส์"], 0, "แอมแปร์", "ไฟฟ้า"),
+        q("Частота́", "chas-ta-ta", "ความถี่", ["ความถี่", "กำลัง", "ความจุ", "เฟส"], 0, "เฮิรตซ์", "คลื่น"),
+        q("Сопротивле́ние", "sa-pra-ti-vlye-ni-ye", "ความต้านทาน", ["ความต้านทาน", "การกรอง", "การสะท้อน", "เฟส"], 0, "โอห์ม", "วงจร"),
+        q("Заземле́ние", "za-zim-lye-ni-ye", "สายดิน / กราวด์", ["สายดิน", "รีเลย์", "หม้อแปลง", "ไดโอด"], 0, "земля = ดิน", "ความปลอดภัย"),
+        q("Коро́ткое замыка́ние", "ka-rot-ka-ye...", "ไฟฟ้าลัดวงจร", ["ไฟฟ้าลัดวงจร", "ไฟตก", "ไฟดับ", "ไฟเกิน"], 0, "короткий", "วงจรสั้น"),
+        q("Трансформа́тор", "trans-far-ma-tar", "หม้อแปลง", ["หม้อแปลง", "ตัวเก็บประจุ", "ทรานซิสเตอร์", "จอ"], 0, "transformer", "แปลงแรงดัน"),
+        q("Ускоре́ние", "us-ka-rye-ni-ye", "ความเร่ง", ["ความเร่ง", "ความเร็ว", "แรงเสียดทาน", "มวล"], 0, "скорость", "กลศาสตร์"),
+        q("Тре́ние", "trye-ni-ye", "แรงเสียดทาน", ["แรงเสียดทาน", "แรงโน้มถ่วง", "โมเมนตัม", "พลังงาน"], 0, "тереть", "ฟิสิกส์"),
+        q("Да́тчик", "dat-chik", "เซ็นเซอร์", ["เซ็นเซอร์", "มอเตอร์", "แบตเตอรี่", "สาย"], 0, "ดาต-ชิค", "อัตโนมัติ")
+      ]},
+      { id: "s12", icon: "D12", title: "ด่าน 12: เขียนแบบ & แก้บัค", desc: "B1 • แบบแปลน ความคลาดเคลื่อน", questions: [
+        q("Чертёж", "chyer-tyozh", "แบบแปลน / แบบเขียน", ["แบบแปลน", "รายงาน", "ใบแจ้งหนี้", "ตาราง"], 0, "เชียร์-ตยอช", "CAD"),
+        q("Разме́р", "raz-myer", "ขนาด / มิติ", ["ขนาด/มิติ", "สี", "น้ำหนัก", "ราคา"], 0, "ราซ-เมียร์", "สเกล"),
+        q("До́пуск", "da-pusk", "ความคลาดเคลื่อน", ["ความคลาดเคลื่อน", "ความแข็ง", "ความร้อน", "สี"], 0, "ช่วงยอมรับได้", "งานกลึง"),
+        q("Сече́ние", "si-chye-ni-ye", "ภาคตัดขวาง", ["ภาคตัดขวาง", "มุมมองบน", "เส้นรอบวง", "จุด"], 0, "ผ่าโครงสร้าง", "คาน/สาย"),
+        q("Масшта́б", "mas-shtap", "มาตราส่วน", ["มาตราส่วน", "ความลึก", "ความสูง", "ความกว้าง"], 0, "เช่น 1:100", "ย่อ/ขยาย"),
+        q("Сбой систе́мы", "zbay sis-tye-my", "ระบบขัดข้อง", ["ระบบขัดข้อง", "อัปเดตสำเร็จ", "พร้อมใช้", "ประหยัด"], 0, "сбой", "IT/วิศวะ"),
+        q("Перегре́в", "pye-rye-gryef", "ร้อนเกินไป", ["ร้อนเกินไป", "เย็นจัด", "ชื้นมาก", "แห้ง"], 0, "пере- = เกิน", "греть"),
+        q("Перезагрузи́ть", "pye-rye-za-gru-zit", "รีสตาร์ทระบบ", ["รีสตาร์ท", "ลบไฟล์", "ล็อกจอ", "ย่อ"], 0, "загрузить", "แก้บัค"),
+        q("Прове́рь соедине́ние", "pra-vyer...", "ตรวจสอบการเชื่อมต่อ", ["ตรวจการเชื่อมต่อ", "ถอดปลั๊ก", "ปิดเสียง", "เปลี่ยนสี"], 0, "проверить", "เครือข่าย"),
+        q("Запча́сти", "zap-chas-ti", "อะไหล่สำรอง", ["อะไหล่", "ของแถม", "ขยะ", "กล่อง"], 0, "запасные части", "ซ่อมบำรุง")
+      ]}
+    ];
+
+    var state = { xp: 0, level: 1, streak: 0, sfx: true, progress: {} };
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        var p = JSON.parse(raw);
+        state.xp = p.xp || 0; state.level = p.level || 1; state.streak = p.streak || 0;
+        state.sfx = p.sfx !== false; state.progress = p.progress || {};
+      }
+    } catch (e) {}
+
+    var audioCtx = null;
+    function unlockAudio() {
+      try {
+        var Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx) {
+          if (!audioCtx) audioCtx = new Ctx();
+          if (audioCtx.state === "suspended") audioCtx.resume();
+        }
+      } catch (e) {}
+    }
+
+    function playTone(ok) {
+      if (!state.sfx) return;
+      try {
+        unlockAudio();
+        if (!audioCtx) return;
+        var osc = audioCtx.createOscillator();
+        var gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.type = ok ? "triangle" : "sawtooth";
+        osc.frequency.setValueAtTime(ok ? 520 : 210, audioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(ok ? 780 : 140, audioCtx.currentTime + 0.16);
+        gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.22);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.22);
+      } catch (e) {}
+    }
+
+    function save() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {} }
+
+    function renderHeader() {
+      document.getElementById("lvVal").textContent = state.level;
+      document.getElementById("xpVal").textContent = state.xp;
+      document.getElementById("streakVal").textContent = state.streak;
+      document.getElementById("sfxBtn").textContent = state.sfx ? "SFX ON" : "SFX OFF";
+      var stars = 0;
+      for (var k in state.progress) stars += (state.progress[k].stars || 0);
+      document.getElementById("starsVal").textContent = stars + "/" + (STAGES.length * 3);
+    }
+
+    function setVoiceStatus(msg) {
+      var el = document.getElementById("voiceStatus");
+      if (el) el.textContent = msg;
+    }
+
+    function playAudioFallback(text) {
+      var cleanText = stripStress(text);
+      var a = document.getElementById("ruAudio");
+      var url = "https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=ru&q=" + encodeURIComponent(cleanText);
+      try {
+        a.pause();
+        a.currentTime = 0;
+        a.src = url;
+        a.onerror = function () { setVoiceStatus("ไม่มีเสียงในแอป"); };
+        var pr = a.play();
+        setVoiceStatus("Audio");
+        if (pr && pr.catch) {
+          pr.catch(function () { setVoiceStatus("ไม่มีเสียงในแอป"); });
+        }
+      } catch (e) {
+        setVoiceStatus("ไม่มีเสียงในแอป");
+      }
+    }
+
+    function speak(text) {
+      var cleanText = stripStress(text);
+      unlockAudio();
+      var usedTTS = false;
+      try {
+        if (window.speechSynthesis && typeof SpeechSynthesisUtterance === "function") {
+          var voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+          var ruVoice = null;
+          for (var i = 0; i < voices.length; i++) {
+            if (voices[i].lang && voices[i].lang.toLowerCase().indexOf("ru") === 0) {
+              ruVoice = voices[i];
+              break;
+            }
+          }
+          window.speechSynthesis.cancel();
+          var u = new SpeechSynthesisUtterance(cleanText);
+          u.lang = "ru-RU";
+          u.rate = 0.88;
+          if (ruVoice) u.voice = ruVoice;
+          u.onstart = function () { setVoiceStatus("TTS ru-RU"); };
+          u.onerror = function () { playAudioFallback(cleanText); };
+          window.speechSynthesis.speak(u);
+          usedTTS = true;
+          setVoiceStatus(ruVoice ? "TTS ru-RU" : "TTS");
+          setTimeout(function () {
+            if (!window.speechSynthesis.speaking && !window.speechSynthesis.pending) {
+              playAudioFallback(cleanText);
+            }
+          }, 450);
+          return;
+        }
+      } catch (e) {}
+      if (!usedTTS) playAudioFallback(cleanText);
+    }
+
+    function show(id) {
+      document.querySelectorAll(".screen").forEach(function (s) { s.classList.remove("active"); });
+      document.getElementById(id).classList.add("active");
+    }
+
+    var curIdx = 0, qIdx = 0, score = 0, locked = false;
+
+    function renderMap() {
+      var box = document.getElementById("stageList");
+      box.innerHTML = "";
+      for (var i = 0; i < STAGES.length; i++) {
+        (function (idx) {
+          var st = STAGES[idx];
+          var totalQ = st.questions.length;
+          var pr = state.progress[st.id] || { best: 0, stars: 0 };
+          var div = document.createElement("div");
+          div.className = "stage-card";
+          div.innerHTML = "<div style='display:flex;gap:12px;align-items:center;min-width:0;'><div class='stage-badge'>" + st.icon + "</div><div style='min-width:0;'><div class='stage-title'>" + st.title + "</div><div class='stage-desc'>" + st.desc + "</div></div></div><div style='text-align:right;flex-shrink:0;'><div class='stars'>" + "★".repeat(pr.stars) + "☆".repeat(3 - pr.stars) + "</div><div class='best-score'>" + pr.best + "/" + totalQ + "</div></div>";
+          div.onclick = function () { unlockAudio(); startStage(idx); };
+          box.appendChild(div);
+        })(i);
+      }
+    }
+
+    function startStage(idx) {
+      curIdx = idx; qIdx = 0; score = 0;
+      show("quizScreen");
+      renderQ();
+    }
+
+    function renderQ() {
+      locked = false;
+      var st = STAGES[curIdx];
+      var qItem = st.questions[qIdx];
+      document.getElementById("qCountLabel").textContent = (qIdx + 1) + " / " + st.questions.length;
+      document.getElementById("qPrompt").textContent = qItem.prompt;
+      document.getElementById("ruWord").textContent = qItem.ru;
+      document.getElementById("ruTranslit").textContent = qItem.tr;
+      setVoiceStatus("พร้อม");
+      document.getElementById("speakBtn").onclick = function () { speak(qItem.ru); };
+      document.getElementById("explainBox").classList.remove("show");
+      var opts = document.getElementById("optionsBox");
+      opts.innerHTML = "";
+      for (var i = 0; i < qItem.opts.length; i++) {
+        (function (oi) {
+          var b = document.createElement("button");
+          b.className = "opt-btn";
+          b.textContent = qItem.opts[oi];
+          b.onclick = function () {
+            if (locked) return; locked = true;
+            var btns = opts.querySelectorAll("button");
+            if (oi === qItem.ans) {
+              score++; state.streak++; state.xp += 20;
+              state.level = 1 + Math.floor(state.xp / 100);
+              b.classList.add("correct");
+              document.getElementById("explainStatus").textContent = "ถูกต้อง! +20 XP";
+              playTone(true);
+            } else {
+              state.streak = 0;
+              b.classList.add("wrong");
+              btns[qItem.ans].classList.add("correct");
+              document.getElementById("explainStatus").textContent = "ยังไม่ถูก";
+              playTone(false);
+            }
+            save(); renderHeader();
+            document.getElementById("visualTip").textContent = "ภาพจำ: " + qItem.vis;
+            document.getElementById("rootTip").textContent = "รากศัพท์: " + qItem.root;
+            document.getElementById("explainBox").classList.add("show");
+          };
+          opts.appendChild(b);
+        })(i);
+      }
+    }
+
+    document.getElementById("nextBtn").onclick = function () {
+      var st = STAGES[curIdx];
+      if (qIdx + 1 < st.questions.length) { qIdx++; renderQ(); }
+      else {
+        var totalQ = st.questions.length;
+        var ratio = score / totalQ;
+        var stars = ratio >= 0.9 ? 3 : ratio >= 0.7 ? 2 : ratio >= 0.5 ? 1 : 0;
+        var prev = state.progress[st.id] || { best: 0, stars: 0 };
+        state.progress[st.id] = { best: Math.max(prev.best, score), stars: Math.max(prev.stars, stars) };
+        save(); renderHeader(); renderMap();
+        document.getElementById("resStars").textContent = "★".repeat(stars) + "☆".repeat(3 - stars);
+        document.getElementById("resScore").textContent = score + " / " + totalQ;
+        var nextBtn = document.getElementById("nextStageBtn");
+        if (curIdx + 1 < STAGES.length) {
+          nextBtn.style.display = "block";
+          nextBtn.onclick = function () { startStage(curIdx + 1); };
+        } else {
+          nextBtn.style.display = "none";
+        }
+        show("resultScreen");
+      }
+    };
+
+    document.getElementById("backMapBtn").onclick = function () {
+      try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
+      renderMap(); show("mapScreen");
+    };
+    document.getElementById("resMapBtn").onclick = function () { renderMap(); show("mapScreen"); };
+    document.getElementById("retryBtn").onclick = function () { startStage(curIdx); };
+    document.getElementById("sfxBtn").onclick = function () { unlockAudio(); state.sfx = !state.sfx; save(); renderHeader(); };
+    document.getElementById("resetBtn").onclick = function () {
+      state = { xp: 0, level: 1, streak: 0, sfx: true, progress: {} };
+      save(); renderHeader(); renderMap();
+    };
+
+    if (window.speechSynthesis && "onvoiceschanged" in window.speechSynthesis) {
+      window.speechSynthesis.onvoiceschanged = function () {
+        try { window.speechSynthesis.getVoices(); } catch (e) {}
+      };
+    }
+
+    renderHeader();
+    renderMap();
+  </script>
+</body>
+</html>
+
