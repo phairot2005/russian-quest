@@ -7,7 +7,7 @@
   "background_color": "#0b1020",
   "theme_color": "#0b1020",
   "icons": [
-    { "src": "https://via.placeholder.com/192.png?text=RQ", "sizes": "192x192", "type": "image/png" },
-    { "src": "https://via.placeholder.com/512.png?text=RQ", "sizes": "512x512", "type": "image/png" }
+    { "src": "./1798483707058.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "./1798483707058.png", "sizes": "512x512", "type": "image/png" }
   ]
 }
