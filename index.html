@@ -511,6 +511,11 @@
         try { window.speechSynthesis.getVoices(); } catch (e) {}
       };
     }
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", function () {
+    navigator.serviceWorker.register("./sw.js").catch(function () {});
+  });
+}
 
     renderHeader();
     renderMap();
