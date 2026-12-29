@@ -771,7 +771,7 @@
 
     function renderHeader() {
       var totalQ = STAGES.reduce(function (sum, st) { return sum + st.questions.length; }, 0);
-      document.getElementById("brandTitle").textContent = "Russian Quest • " + STAGES.length + " ด่าน";
+      document.getElementById("brandTitle").textContent = "Russian Quest • ไต่ระดับ";
       document.getElementById("heroTitle").textContent = "Pre-A1 → B1 (" + totalQ + " ข้อ)";
       document.getElementById("lvVal").textContent = state.level;
       document.getElementById("xpVal").textContent = state.xp;
