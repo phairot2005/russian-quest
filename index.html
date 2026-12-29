@@ -82,6 +82,7 @@
         <p class="stage-desc">โหมดแอป: ลอง ru-RU TTS ก่อน แล้วสำรองด้วย Audio อัตโนมัติ (มีขีดเน้นเสียงครบ)</p>
       </section>
       <div id="stageList"></div>
+      <button class="btn-secondary" id="reviewWrongBtn" style="display:none;">ทบทวนข้อที่ผิด (0)</button>
     </main>
 
     <main class="screen" id="quizScreen">
@@ -295,17 +296,17 @@
         q("Мо́жно войти́?", "MOZH-na vay-TI", "จะขอเข้าห้องแบบสุภาพว่า 'ขออนุญาตครับ/ค่ะ'", ["Мо́жно войти́?", "Пойдём гуля́ть.", "Не шуми́.", "До за́втра."], 0, "ใช้ได้ทั้งเคาะประตูหอและเข้าห้องพักอาจารย์"),
         q("посте́льное бельё", "pas-TYEL-na-ye bi-LYO", "คำว่า посте́льное бельё เกี่ยวกับอะไร?", ["ผ้าปูที่นอนและปลอกหมอน", "ผ้าเช็ดตัวอาบน้ำ", "เสื้อกันหนาว", "รองเท้าแตะ"], 0, "มักรับหรือเช่าตอนเข้าหอพักวันแรก"),
         q("Сего́дня ве́чером я гото́влюсь к экза́мену.", "si-VOD-nya VYE-chi-ram ya ga-TOV-lyus k ig-ZA-mi-nu", "จะบอกเพื่อนว่า 'คืนนี้ฉันอ่านหนังสือเตรียมสอบ'", ["Сего́дня ве́чером я гото́влюсь к экза́мену.", "Вчера́ я был в кино́.", "За́втра я е́ду домо́й.", "Я уже́ поза́втракал."], 0, "гото́виться к + เคส 3 = เตรียมตัวสอบ")
-         ]
-      }
-      ];
+      ]}
+    ];
 
-    var state = { xp: 0, level: 1, streak: 0, sfx: true, progress: {} };
+    var state = { xp: 0, level: 1, streak: 0, sfx: true, progress: {}, wrong: {} };
     try {
       var raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         var p = JSON.parse(raw);
         state.xp = p.xp || 0; state.level = p.level || 1; state.streak = p.streak || 0;
         state.sfx = p.sfx !== false; state.progress = p.progress || {};
+        state.wrong = (p.wrong && typeof p.wrong === "object") ? p.wrong : {};
       }
     } catch (e) {}
 
@@ -416,6 +417,37 @@
     }
 
     var curIdx = 0, qIdx = 0, score = 0, locked = false;
+    var reviewMode = false;
+    var reviewQueue = [];
+
+    function getWrongKeys() {
+      return Object.keys(state.wrong || {}).filter(function (k) { return state.wrong[k] > 0; });
+    }
+
+    function updateWrongBtn() {
+      var btn = document.getElementById("reviewWrongBtn");
+      if (!btn) return;
+      var n = getWrongKeys().length;
+      btn.style.display = n ? "block" : "none";
+      btn.textContent = "ทบทวนข้อที่ผิด (" + n + ")";
+    }
+
+    function findQuestionByKey(key) {
+      var parts = key.split(":");
+      var st = STAGES.find(function (s) { return s.id === parts[0]; });
+      var idx = Number(parts[1]);
+      if (!st || !st.questions[idx]) return null;
+      return { stageId: st.id, qIdx: idx, item: st.questions[idx] };
+    }
+
+    function recordWrong(stageId, idx) {
+      var key = stageId + ":" + idx;
+      state.wrong[key] = (state.wrong[key] || 0) + 1;
+    }
+
+    function clearWrong(stageId, idx) {
+      delete state.wrong[stageId + ":" + idx];
+    }
 
     function renderMap() {
       var box = document.getElementById("stageList");
@@ -432,12 +464,71 @@
           box.appendChild(div);
         })(i);
       }
+      updateWrongBtn();
     }
 
     function startStage(idx) {
+      reviewMode = false;
       curIdx = idx; qIdx = 0; score = 0;
       show("quizScreen");
       renderQ();
+    }
+
+    function startWrongReview() {
+      var keys = getWrongKeys();
+      reviewQueue = keys.map(findQuestionByKey).filter(Boolean);
+      if (!reviewQueue.length) return;
+      reviewMode = true;
+      qIdx = 0;
+      score = 0;
+      show("quizScreen");
+      renderReviewQ();
+    }
+
+    function renderReviewQ() {
+      locked = false;
+      var entry = reviewQueue[qIdx];
+      var qItem = entry.item;
+      document.getElementById("qCountLabel").textContent = "ทบทวน " + (qIdx + 1) + " / " + reviewQueue.length;
+      document.getElementById("qPrompt").textContent = qItem.prompt;
+      document.getElementById("ruWord").textContent = qItem.ru;
+      document.getElementById("ruTranslit").textContent = qItem.tr;
+      setVoiceStatus("พร้อม");
+      document.getElementById("speakBtn").onclick = function () { speak(qItem.ru); };
+      document.getElementById("explainBox").classList.remove("show");
+      var opts = document.getElementById("optionsBox");
+      opts.innerHTML = "";
+      for (var i = 0; i < qItem.opts.length; i++) {
+        (function (oi) {
+          var b = document.createElement("button");
+          b.className = "opt-btn";
+          b.textContent = qItem.opts[oi];
+          b.onclick = function () {
+            if (locked) return; locked = true;
+            var btns = opts.querySelectorAll("button");
+            if (oi === qItem.ans) {
+              score++; state.streak++; state.xp += 10;
+              state.level = 1 + Math.floor(state.xp / 100);
+              clearWrong(entry.stageId, entry.qIdx);
+              b.classList.add("correct");
+              document.getElementById("explainStatus").textContent = "แก้ตัวสำเร็จ! ลบออกจากรายการผิดแล้ว";
+              playTone(true);
+            } else {
+              state.streak = 0;
+              recordWrong(entry.stageId, entry.qIdx);
+              b.classList.add("wrong");
+              btns[qItem.ans].classList.add("correct");
+              document.getElementById("explainStatus").textContent = "ยังพลาดอยู่ เก็บไว้ทวนต่อ";
+              playTone(false);
+            }
+            save(); renderHeader(); updateWrongBtn();
+            document.getElementById("visualTip").textContent = "ภาพจำ: " + qItem.vis;
+            document.getElementById("rootTip").textContent = "รากศัพท์: " + qItem.root;
+            document.getElementById("explainBox").classList.add("show");
+          };
+          opts.appendChild(b);
+        })(i);
+      }
     }
 
     function renderQ() {
@@ -464,17 +555,19 @@
             if (oi === qItem.ans) {
               score++; state.streak++; state.xp += 20;
               state.level = 1 + Math.floor(state.xp / 100);
+              clearWrong(st.id, qIdx);
               b.classList.add("correct");
               document.getElementById("explainStatus").textContent = "ถูกต้อง! +20 XP";
               playTone(true);
             } else {
               state.streak = 0;
+              recordWrong(st.id, qIdx);
               b.classList.add("wrong");
               btns[qItem.ans].classList.add("correct");
               document.getElementById("explainStatus").textContent = "ยังไม่ถูก";
               playTone(false);
             }
-            save(); renderHeader();
+            save(); renderHeader(); updateWrongBtn();
             document.getElementById("visualTip").textContent = "ภาพจำ: " + qItem.vis;
             document.getElementById("rootTip").textContent = "รากศัพท์: " + qItem.root;
             document.getElementById("explainBox").classList.add("show");
@@ -485,6 +578,18 @@
     }
 
     document.getElementById("nextBtn").onclick = function () {
+      if (reviewMode) {
+        if (qIdx + 1 < reviewQueue.length) {
+          qIdx++;
+          renderReviewQ();
+        } else {
+          reviewMode = false;
+          updateWrongBtn();
+          renderMap();
+          show("mapScreen");
+        }
+        return;
+      }
       var st = STAGES[curIdx];
       if (qIdx + 1 < st.questions.length) { qIdx++; renderQ(); }
       else {
@@ -507,7 +612,9 @@
       }
     };
 
+    document.getElementById("reviewWrongBtn").onclick = function () { unlockAudio(); startWrongReview(); };
     document.getElementById("backMapBtn").onclick = function () {
+      reviewMode = false;
       try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
       renderMap(); show("mapScreen");
     };
@@ -515,7 +622,8 @@
     document.getElementById("retryBtn").onclick = function () { startStage(curIdx); };
     document.getElementById("sfxBtn").onclick = function () { unlockAudio(); state.sfx = !state.sfx; save(); renderHeader(); };
     document.getElementById("resetBtn").onclick = function () {
-      state = { xp: 0, level: 1, streak: 0, sfx: true, progress: {} };
+      reviewMode = false;
+      state = { xp: 0, level: 1, streak: 0, sfx: true, progress: {}, wrong: {} };
       save(); renderHeader(); renderMap();
     };
 
@@ -524,15 +632,14 @@
         try { window.speechSynthesis.getVoices(); } catch (e) {}
       };
     }
-if ("serviceWorker" in navigator) {
-  window.addEventListener("load", function () {
-    navigator.serviceWorker.register("./sw.js").catch(function () {});
-  });
-}
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", function () {
+        navigator.serviceWorker.register("./sw.js").catch(function () {});
+      });
+    }
 
     renderHeader();
     renderMap();
   </script>
 </body>
 </html>
-
